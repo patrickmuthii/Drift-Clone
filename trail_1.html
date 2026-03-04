@@ -1,0 +1,171 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8"><meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>Trail Detail — The Trail Summit</title>
+  <script src="https://cdn.tailwindcss.com"></script>
+  <link rel="stylesheet" href="css/styles.css">
+</head>
+<body class="min-h-screen bg-stone-50 flex flex-col">
+  <header id="navbar" class="sticky top-0 z-40 bg-white/95 backdrop-blur-md border-b border-stone-200/80 shadow-sm"></header>
+  <main class="flex-1" id="trail-content"></main>
+  <footer id="footer" class="bg-stone-900 text-stone-400"></footer>
+  <script src="js/app.js"></script>
+  <script>
+    let selectedRating = 5;
+
+    function pickStar(val) {
+      selectedRating = val;
+      document.getElementById("star-value").value = val;
+      document.querySelectorAll("#star-picker button svg").forEach((svg, i) => {
+        svg.setAttribute("fill", i < val ? "#fbbf24" : "#d6d3d1");
+      });
+    }
+
+    function submitReview(e) {
+      e.preventDefault();
+      const user = Store.getUser();
+      if (!user) { showToast("Please log in to submit a review"); return; }
+      const text = document.getElementById("review-text").value.trim();
+      if (!text) { showToast("Please write your review"); return; }
+      const trailId = new URLSearchParams(window.location.search).get("id");
+      // SUPABASE: Replace with supabase.from('reviews').insert({ trail_id, user_id, rating, text })
+      Store.addReview(trailId, selectedRating, text);
+      showToast("Review submitted for moderation!");
+      document.getElementById("review-text").value = "";
+      selectedRating = 5;
+      setTimeout(() => location.reload(), 800);
+    }
+
+    document.addEventListener("DOMContentLoaded", () => {
+      const trailId = new URLSearchParams(window.location.search).get("id");
+      const trail = Store.getTrail(trailId);
+      if (!trail) {
+        document.getElementById("trail-content").innerHTML = '<div class="max-w-4xl mx-auto px-4 py-16 text-center"><h2 class="text-2xl font-bold text-stone-600">Trail not found</h2><a href="trails.html" class="text-emerald-600 font-semibold text-sm mt-4 inline-block">← Back to trails</a></div>';
+        return;
+      }
+
+      document.title = trail.name + " — The Trail Summit";
+      const user = Store.getUser();
+      const fav = user && user.favTrails.includes(trail.id);
+      const reviews = Store.getReviews(trailId).filter(r => r.status === "approved");
+      const grad = trailGradient(trail.id);
+
+      document.getElementById("trail-content").innerHTML = `
+      <div class="page-enter">
+        <!-- Hero -->
+        <div class="relative">
+          <div class="w-full h-64 sm:h-80 lg:h-96 bg-gradient-to-br ${grad} relative overflow-hidden">
+            <div class="absolute inset-0 trail-pattern opacity-10"></div>
+            <svg class="absolute bottom-6 right-6 w-16 h-16 text-white/15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8"><path d="M8 3l4 8 5-5 7 14H0z"/></svg>
+          </div>
+          <div class="absolute inset-0 bg-gradient-to-t from-black/70 via-black/20 to-transparent"></div>
+          <div class="absolute bottom-0 left-0 right-0 p-6 sm:p-8 max-w-7xl mx-auto">
+            <div class="mb-3">${diffBadge(trail.difficulty)}</div>
+            <h1 class="text-3xl sm:text-4xl font-extrabold text-white" style="font-family:'Playfair Display',Georgia,serif">${trail.name}</h1>
+            <p class="text-stone-200 mt-1 flex items-center gap-1">
+              <svg class="w-4 h-4" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M1 6v16l7-4 8 4 7-4V2l-7 4-8-4-7 4z"/></svg>
+              ${trail.location}
+            </p>
+          </div>
+          ${user ? `<button onclick="toggleFavBtn('${trail.id}',this)" class="absolute top-4 right-4 w-10 h-10 bg-white/90 backdrop-blur-sm rounded-full flex items-center justify-center shadow-lg hover:scale-110 transition-transform z-10">
+            <svg width="20" height="20" viewBox="0 0 24 24" fill="${fav?'#ef4444':'none'}" stroke="${fav?'#ef4444':'#a8a29e'}" stroke-width="2"><path d="M20.84 4.61a5.5 5.5 0 0 0-7.78 0L12 5.67l-1.06-1.06a5.5 5.5 0 0 0-7.78 7.78l1.06 1.06L12 21.23l7.78-7.78 1.06-1.06a5.5 5.5 0 0 0 0-7.78z"/></svg>
+          </button>` : ''}
+        </div>
+
+        <div class="max-w-7xl mx-auto px-4 sm:px-6 py-8">
+          <div class="grid lg:grid-cols-3 gap-8">
+            <!-- Main -->
+            <div class="lg:col-span-2 space-y-8">
+              <!-- Stats -->
+              <div class="grid grid-cols-2 sm:grid-cols-4 gap-4">
+                ${[
+                  {l:"Length",v:trail.length+" mi",icon:'<path d="M1 6v16l7-4 8 4 7-4V2l-7 4-8-4-7 4z"/>'},
+                  {l:"Elev. Gain",v:trail.elevGain+" ft",icon:'<path d="M12 19V5M5 12l7-7 7 7"/>'},
+                  {l:"Est. Time",v:trail.duration,icon:'<circle cx="12" cy="12" r="10"/><path d="M12 6v6l4 2"/>'},
+                  {l:"Route Type",v:trail.type,icon:'<circle cx="12" cy="12" r="10"/><polygon points="16.24 7.76 14.12 14.12 7.76 16.24 9.88 9.88"/>'}
+                ].map(s => `<div class="bg-white rounded-xl border border-stone-200/60 p-4 text-center hover-lift"><svg class="w-5 h-5 text-emerald-600 mx-auto mb-1.5" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round">${s.icon}</svg><div class="text-xs text-stone-500 font-medium">${s.l}</div><div class="text-sm font-bold text-stone-900 mt-0.5">${s.v}</div></div>`).join("")}
+              </div>
+
+              <!-- Description -->
+              <div class="bg-white rounded-2xl border border-stone-200/60 p-6">
+                <h2 class="text-xl font-bold text-stone-900 mb-3">About this trail</h2>
+                <p class="text-stone-600 leading-relaxed">${trail.description}</p>
+                <div class="flex flex-wrap gap-3 mt-4">
+                  ${trail.dogs ? '<span class="flex items-center gap-1 text-xs bg-emerald-50 text-emerald-700 px-3 py-1.5 rounded-full font-medium">🐕 Dog Friendly</span>' : ''}
+                  <span class="flex items-center gap-1 text-xs bg-stone-50 text-stone-600 px-3 py-1.5 rounded-full font-medium">📷 ${trail.photos} Photos</span>
+                </div>
+              </div>
+
+              <!-- Map -->
+              <div class="bg-white rounded-2xl border border-stone-200/60 p-6">
+                <h2 class="text-xl font-bold text-stone-900 mb-3">Trail Map</h2>
+                <div class="bg-gradient-to-br from-emerald-50 to-teal-50 rounded-xl h-64 flex items-center justify-center border border-emerald-100">
+                  <!-- SUPABASE: Integrate Mapbox/Google Maps with trail.lat=${trail.lat} trail.lng=${trail.lng} -->
+                  <div class="text-center">
+                    <svg class="w-10 h-10 text-emerald-300 mx-auto mb-2" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M1 6v16l7-4 8 4 7-4V2l-7 4-8-4-7 4z"/></svg>
+                    <p class="text-sm text-emerald-600 font-medium">Interactive Map</p>
+                    <p class="text-xs text-emerald-500 mt-1">Lat: ${trail.lat}, Lng: ${trail.lng}</p>
+                    <p class="text-xs text-stone-400 mt-2">Connect Mapbox or Google Maps API here</p>
+                  </div>
+                </div>
+              </div>
+
+              <!-- Reviews -->
+              <div class="bg-white rounded-2xl border border-stone-200/60 p-6">
+                <div class="flex items-center justify-between mb-6">
+                  <h2 class="text-xl font-bold text-stone-900">Reviews</h2>
+                  <div class="flex items-center gap-2">${starsHTML(trail.rating)}<span class="text-sm font-semibold text-stone-700">${trail.rating}</span><span class="text-sm text-stone-400">(${reviews.length})</span></div>
+                </div>
+
+                <!-- Review Form -->
+                <form onsubmit="submitReview(event)" class="bg-stone-50 rounded-xl p-4 mb-6 border border-stone-100">
+                  <h4 class="text-sm font-semibold text-stone-700 mb-3">Write a review</h4>
+                  <div class="flex items-center gap-2 mb-3"><span class="text-sm text-stone-500">Rating:</span>${interactiveStarsHTML(5)}</div>
+                  <textarea id="review-text" placeholder="Share your experience on this trail..." rows="3" class="w-full p-3 rounded-lg border border-stone-200 text-sm resize-none"></textarea>
+                  <button type="submit" class="mt-3 px-5 py-2 bg-emerald-600 text-white text-sm font-bold rounded-lg hover:bg-emerald-700 transition-colors cursor-pointer">Submit Review</button>
+                </form>
+
+                <!-- Reviews List -->
+                <div class="space-y-4">
+                  ${reviews.length === 0 ? '<p class="text-sm text-stone-400 text-center py-6">No reviews yet. Be the first to review this trail!</p>' :
+                    reviews.map(r => `
+                    <div class="border-b border-stone-100 last:border-0 pb-4 last:pb-0">
+                      <div class="flex items-center gap-3 mb-2">
+                        ${avatarHTML(r.user, "w-8 h-8", "text-xs")}
+                        <div>
+                          <p class="text-sm font-semibold text-stone-800">${r.user}</p>
+                          <div class="flex items-center gap-2">${starsHTML(r.rating, 12)}<span class="text-xs text-stone-400">${r.date}</span></div>
+                        </div>
+                      </div>
+                      <p class="text-sm text-stone-600 leading-relaxed">${r.text}</p>
+                    </div>`).join("")}
+                </div>
+              </div>
+            </div>
+
+            <!-- Sidebar -->
+            <div class="space-y-5">
+              <div class="bg-white rounded-2xl border border-stone-200/60 p-5 sticky top-24">
+                <div class="flex items-center gap-2 mb-4">${starsHTML(trail.rating, 20)}<span class="text-lg font-bold text-stone-900">${trail.rating}</span></div>
+                <div class="space-y-3 text-sm">
+                  <div class="flex justify-between"><span class="text-stone-500">Difficulty</span>${diffBadge(trail.difficulty)}</div>
+                  <div class="flex justify-between"><span class="text-stone-500">Length</span><span class="font-semibold text-stone-800">${trail.length} mi</span></div>
+                  <div class="flex justify-between"><span class="text-stone-500">Elevation</span><span class="font-semibold text-stone-800">${trail.elevGain} ft</span></div>
+                  <div class="flex justify-between"><span class="text-stone-500">Duration</span><span class="font-semibold text-stone-800">${trail.duration}</span></div>
+                  <div class="flex justify-between"><span class="text-stone-500">Route</span><span class="font-semibold text-stone-800">${trail.type}</span></div>
+                  <div class="flex justify-between"><span class="text-stone-500">Dogs</span><span class="font-semibold text-stone-800">${trail.dogs?"Yes":"No"}</span></div>
+                </div>
+                ${user ? `<button onclick="toggleFavBtn('${trail.id}',this);setTimeout(()=>location.reload(),300)" class="mt-5 w-full py-3 rounded-xl text-sm font-bold flex items-center justify-center gap-2 transition-all ${fav ? 'bg-red-50 text-red-600 border border-red-200' : 'bg-emerald-600 text-white hover:bg-emerald-700'} cursor-pointer">
+                  <svg width="16" height="16" viewBox="0 0 24 24" fill="${fav?'currentColor':'none'}" stroke="currentColor" stroke-width="2"><path d="M20.84 4.61a5.5 5.5 0 0 0-7.78 0L12 5.67l-1.06-1.06a5.5 5.5 0 0 0-7.78 7.78l1.06 1.06L12 21.23l7.78-7.78 1.06-1.06a5.5 5.5 0 0 0 0-7.78z"/></svg>
+                  ${fav ? 'Saved to Favorites' : 'Save to Favorites'}
+                </button>` : '<a href="login.html" class="mt-5 w-full py-3 rounded-xl text-sm font-bold flex items-center justify-center gap-2 bg-emerald-600 text-white hover:bg-emerald-700">Log in to save</a>'}
+              </div>
+            </div>
+          </div>
+        </div>
+      </div>`;
+    });
+  </script>
+</body>
+</html>
